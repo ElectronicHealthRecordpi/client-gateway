@@ -32,6 +32,14 @@ export class SpecialtyController {
     }
 
     @Roles('ADMIN', 'DOCTOR', 'PATIENT')
+    @Get('booking')
+    findBooking() {
+        return this.client.send({ cmd: 'find-booking-specialties' }, {}).pipe(
+            catchError(err => { throw new RpcException(err) }),
+        );
+    }
+
+    @Roles('ADMIN', 'DOCTOR', 'PATIENT')
     @Get(':id')
     findOne(@Param('id', new ParseUUIDPipe({ version: '4' })) id: string) {
         return this.client.send({ cmd: 'find-one-specialty' }, { id }).pipe(

@@ -25,6 +25,8 @@
     "@nestjs/mapped-types": "*",
     "@nestjs/microservices": "^11.1.17",
     "@nestjs/platform-express": "^11.0.1",
+    "@nestjs/platform-socket.io": "^11.1.17",
+    "@nestjs/websockets": "^11.1.17",
     "class-transform": "^0.7.1",
     "class-transformer": "^0.5.1",
     "class-validator": "^0.14.0",

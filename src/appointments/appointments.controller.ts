@@ -20,6 +20,7 @@ import { RoleGuard } from 'src/common/guards/role.guard';
 import { Roles } from 'src/common/decorators/roles.decorator';
 import { NATS_SERVICE } from 'src/config/services';
 import { CreateAppointmentDto } from './dto/create-appointment.dto';
+import { RescheduleAppointmentDto } from './dto/reschedule-appointment.dto';
 import { UpdateAppointmentDto } from './dto/update-appointment.dto';
 
 @UseGuards(AuthGuard, RoleGuard)
@@ -108,12 +109,37 @@ export class AppointmentsController {
             .pipe(catchError((err) => { throw new RpcException(err); }));
     }
 
+    // PATCH /api/appointments/:id/reschedule — PATIENT (own) or ADMIN (staff) reschedules;
+    // if the appointment comes from a referral, the referral goes back to pending confirmation
+    @Roles('PATIENT', 'ADMIN')
+    @Patch(':id/reschedule')
+    reschedule(
+        @Param('id', new ParseUUIDPipe({ version: '4' })) id: string,
+        @Body() body: RescheduleAppointmentDto,
+        @Req() req: Request,
+    ) {
+        const user = req['user'] as { id: string; role: string };
+        return this.client
+            .send(
+                { cmd: 'reschedule-appointment' },
+                {
+                    id,
+                    ...body,
+                    rescheduledBy: user.id,
+                    requestingUserId: user.id,
+                    userRole: user.role,
+                },
+            )
+            .pipe(catchError((err) => { throw new RpcException(err); }));
+    }
+
     // PATCH /api/appointments/:id/confirm — ADMIN, DOCTOR
     @Roles('ADMIN', 'DOCTOR')
     @Patch(':id/confirm')
-    confirm(@Param('id', new ParseUUIDPipe({ version: '4' })) id: string) {
+    confirm(@Param('id', new ParseUUIDPipe({ version: '4' })) id: string, @Req() req: Request) {
+        const user = req['user'] as { id: string; role: string };
         return this.client
-            .send({ cmd: 'confirm-appointment' }, { id })
+            .send({ cmd: 'confirm-appointment' }, { id, changedBy: user.id })
             .pipe(catchError((err) => { throw new RpcException(err); }));
     }
 
@@ -143,9 +169,10 @@ export class AppointmentsController {
     // PATCH /api/appointments/:id/complete — ADMIN, DOCTOR
     @Roles('ADMIN', 'DOCTOR')
     @Patch(':id/complete')
-    complete(@Param('id', new ParseUUIDPipe({ version: '4' })) id: string) {
+    complete(@Param('id', new ParseUUIDPipe({ version: '4' })) id: string, @Req() req: Request) {
+        const user = req['user'] as { id: string; role: string };
         return this.client
-            .send({ cmd: 'complete-appointment' }, { id })
+            .send({ cmd: 'complete-appointment' }, { id, changedBy: user.id })
             .pipe(catchError((err) => { throw new RpcException(err); }));
     }
 

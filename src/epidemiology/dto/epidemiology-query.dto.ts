@@ -1,7 +1,31 @@
-import { IsArray, IsDateString, IsIn, IsNumber, IsOptional, IsPositive, IsString, Min } from 'class-validator';
-import { Type } from 'class-transformer';
+import { IsArray, IsBoolean, IsDateString, IsIn, IsInt, IsNumber, IsOptional, IsPositive, IsString, Max, Min } from 'class-validator';
+import { Transform, Type } from 'class-transformer';
 
-export class EpidemiologyDateRangeDto {
+const GRANULARITIES = ['day', 'week', 'month'];
+const DIAGNOSIS_TYPES = ['CONFIRMED', 'PRESUMPTIVE', 'DIFFERENTIAL'];
+
+/** Accepts `a,b` or repeated query params (`?x=a&x=b`) and validates them as a list. */
+const toList = ({ value }: { value: unknown }) =>
+    value === undefined || value === ''
+        ? undefined
+        : (Array.isArray(value) ? value : String(value).split(','))
+            .map((v) => String(v).trim())
+            .filter(Boolean);
+
+/** Options shared by every analysis: how diseases are grouped and which diagnoses count as cases. */
+export class EpidemiologyOptionsDto {
+    @IsOptional()
+    @IsIn(['code', 'category'])
+    groupBy?: string;
+
+    @IsOptional()
+    @Transform(toList)
+    @IsArray()
+    @IsIn(DIAGNOSIS_TYPES, { each: true })
+    diagnosisTypes?: string[];
+}
+
+export class EpidemiologyDateRangeDto extends EpidemiologyOptionsDto {
     @IsOptional()
     @IsDateString()
     startDate?: string;
@@ -19,25 +43,32 @@ export class EpidemiologyHeatmapDto extends EpidemiologyDateRangeDto {
 
 export class EpidemiologyIncidenceDto extends EpidemiologyDateRangeDto {
     @IsOptional()
-    @IsIn(['day', 'week', 'month'])
+    @IsIn(GRANULARITIES)
     granularity?: string;
 
     @IsOptional()
-    @IsNumber()
-    @IsPositive()
     @Type(() => Number)
+    @IsInt()
+    @IsPositive()
     topN?: number;
 }
 
 export class EpidemiologyTrendsDto extends EpidemiologyDateRangeDto {
     @IsOptional()
+    @Transform(toList)
     @IsArray()
     @IsString({ each: true })
     diseaseKeys?: string[];
 
     @IsOptional()
-    @IsIn(['day', 'week', 'month'])
+    @IsIn(GRANULARITIES)
     granularity?: string;
+
+    @IsOptional()
+    @Type(() => Number)
+    @IsInt()
+    @IsPositive()
+    topN?: number;
 }
 
 export class EpidemiologyClustersDto extends EpidemiologyDateRangeDto {
@@ -45,33 +76,68 @@ export class EpidemiologyClustersDto extends EpidemiologyDateRangeDto {
     diseaseKey!: string;
 
     @IsOptional()
+    @Type(() => Number)
     @IsNumber()
     @IsPositive()
-    @Type(() => Number)
     epsKm?: number;
 
     @IsOptional()
-    @IsNumber()
-    @Min(2)
     @Type(() => Number)
+    @IsInt()
+    @Min(2)
     minSamples?: number;
 }
 
-export class EpidemiologyOutbreakDto {
+export class EpidemiologyForecastDto extends EpidemiologyOptionsDto {
+    /** Omit to forecast all diagnoses together. */
     @IsOptional()
-    @IsArray()
-    @IsString({ each: true })
-    diseaseKeys?: string[];
+    @IsString()
+    diseaseKey?: string;
 
     @IsOptional()
-    @IsNumber()
-    @IsPositive()
-    @Type(() => Number)
-    baselineWeeks?: number;
+    @IsIn(GRANULARITIES)
+    granularity?: string;
 
     @IsOptional()
+    @Type(() => Number)
+    @IsInt()
+    @Min(1)
+    @Max(52)
+    horizon?: number;
+
+    @IsOptional()
+    @Type(() => Number)
+    @IsNumber()
+    @Min(0.5)
+    @Max(0.99)
+    confidenceLevel?: number;
+}
+
+export class EpidemiologyAnomaliesDto extends EpidemiologyOptionsDto {
+    @IsOptional()
+    @IsIn(GRANULARITIES)
+    granularity?: string;
+
+    @IsOptional()
+    @Transform(({ value }) => (value === undefined || value === '' ? undefined : value === 'true' || value === true))
+    @IsBoolean()
+    includeChronic?: boolean;
+
+    @IsOptional()
+    @Type(() => Number)
     @IsNumber()
     @IsPositive()
+    epsKm?: number;
+
+    @IsOptional()
     @Type(() => Number)
-    zThreshold?: number;
+    @IsInt()
+    @Min(2)
+    minSamples?: number;
+}
+
+export class EpidemiologyDataQualityDto extends EpidemiologyOptionsDto {
+    @IsOptional()
+    @IsIn(GRANULARITIES)
+    granularity?: string;
 }

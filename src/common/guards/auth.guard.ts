@@ -34,7 +34,10 @@ export class AuthGuard implements CanActivate {
                     }),
                 ),
             );
-            request['user'] = user;
+            // The JWT payload carries the profile id in `sub` — normalize it to
+            // `id` so downstream controllers can rely on a consistent shape.
+            const payload = user as { sub?: string; id?: string };
+            request['user'] = { ...user, id: payload?.id ?? payload?.sub };
         } catch (error) {
             if (error instanceof UnauthorizedException) throw error;
             throw new UnauthorizedException(this.GENERIC_ERROR);

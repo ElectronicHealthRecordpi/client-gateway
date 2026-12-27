@@ -217,7 +217,7 @@ export class MedicalHistoryController {
   searchDiseases(@Query('q') q: string, @Query('limit') limit?: string) {
     return this.client
       .send(
-        { cmd: 'search-diseases' },
+        { cmd: 'disease.search' },
         { query: q ?? '', limit: limit ? parseInt(limit, 10) : 20 },
       )
       .pipe(catchError((err) => { throw new RpcException(err); }));
